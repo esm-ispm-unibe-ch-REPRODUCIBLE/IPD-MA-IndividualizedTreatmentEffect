@@ -11,7 +11,7 @@ cf.predictions.ols.iv <- predict.cf(obj.first.stage = cf.fit,
 
 cf.predictions.BS <- predict.cf(obj.first.stage = cf.fit,
                                 newX = sample_test.df[, covariate_names],
-                                second_stage = "BS", N_boot = 5)
+                                second_stage = "BS", N_boot = 100)
 # XGBoost
 params_df <- expand.grid(
   max_depth = 2:6,
@@ -28,4 +28,4 @@ xgb.predictions.ols.iv <- predict.xgb(newX = sample_test.df[, covariate_names],
 
 xgb.predictions.BS <- predict.xgb(obj_xgb_train = xgb.fit,
                                   newX = sample_test.df[, covariate_names],
-                                  second_stage = "BS", N_boot = 5)
+                                  second_stage = "BS", N_boot = 100)

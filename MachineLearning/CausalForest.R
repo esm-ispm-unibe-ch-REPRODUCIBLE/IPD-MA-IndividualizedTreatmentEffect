@@ -38,7 +38,6 @@ cf_get_variance_wrapper <- function(second_stage,
                               paste(covariates_names, collapse = "+"), ")")
       
       if(second_stage == "OLS+IV"){
-        # ritorna una funzione che prende solo data_train
         return(function(data_train){
           get_linear_model_variance(
             data_train = data_train,
@@ -48,7 +47,6 @@ cf_get_variance_wrapper <- function(second_stage,
         })
         
       } else if(second_stage == "BS"){
-        # ritorna una funzione che prende solo data_train
         return(function(data_train){
           cf_bootstrap_variance(
             data_train = data_train,

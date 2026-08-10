@@ -1,9 +1,3 @@
-params_df_r_learner <- expand.grid(
-  max_depth = 4:6,
-  eta = c(0.1, 0.01, 0.001),
-  nrounds = c(100, 500, 1000)
-)
-
 xgb_cross_validation <- function(xgb.data, parameters){
   performances <- numeric(length = nrow(parameters))
   cv.nrounds <- numeric(length = nrow(parameters))
@@ -37,9 +31,9 @@ xgb_cross_validation <- function(xgb.data, parameters){
   return(to_return)
 }
 
-xgb_r_learner <- function(data, prop_score){
-  x <- as.matrix(data %>% select(starts_with("x")))
-  y <- data$y
+xgb_r_learner <- function(data, prop_score, covariate_names, outcome, treatment){
+  x <- as.matrix(data[, covariate_names])
+  y <- data[[outcome]]
   d <- xgb.DMatrix(data = x,
                    label = y)
   m <- numeric(length = length(y))

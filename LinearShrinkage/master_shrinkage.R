@@ -12,7 +12,7 @@ lasso.predictions <- predict.ipd_lasso(object = lasso.fit,
 
 lasso.predictions.BS <- predict.ipd_lasso(object = lasso.fit,
                                        newX = sample_test.df[, covariate_names],
-                                       second_stage = "BS", N_boot = 5)
+                                       second_stage = "BS", N_boot = 100)
 # RIDGE
 ridge_prepare_data <- ridge_ipd_spec(covariate_names = covariate_names,
                                      outcome = "y", treatment = "treatment",
@@ -25,4 +25,4 @@ ridge.predictions <- predict.ipd_ridge(object = lasso.fit,
 
 ridge.predictions.BS <- predict.ipd_ridge(object = lasso.fit,
                                           newX = sample_test.df[, covariate_names],
-                                          second_stage = "BS", N_boot = 5)
+                                          second_stage = "BS", N_boot = 100)

@@ -1,9 +1,3 @@
-params_df_r_learner <- expand.grid(
-  max_depth = 4:6,
-  eta = c(0.1, 0.01, 0.001),
-  nrounds = c(100, 500, 1000)
-)
-
 
 xgb_cross_validation <- function(xgb.data, parameters){
   performances <- numeric(length = nrow(parameters))
