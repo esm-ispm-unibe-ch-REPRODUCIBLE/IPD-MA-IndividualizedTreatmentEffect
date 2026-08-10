@@ -4,6 +4,39 @@ params_df_r_learner <- expand.grid(
   nrounds = c(100, 500, 1000)
 )
 
+xgb_cross_validation <- function(xgb.data, parameters){
+  performances <- numeric(length = nrow(parameters))
+  cv.nrounds <- numeric(length = nrow(parameters))
+  
+  # devo aggiugnere un check sui parametri
+  for(i in 1:nrow(parameters)){
+    params <- xgb.params(objective = "reg:squarederror", 
+                         eval_metric = "rmse",
+                         max_depth = parameters$max_depth[i], 
+                         eta = parameters$eta[i],
+                         colsample_bytree = 1, 
+                         min_child_weight = 1, 
+                         subsample = 1)
+    
+    cv <- xgb.cv(params = params, data = xgb.data, 
+                 nrounds = parameters$nrounds[i], nfold = 10,
+                 early_stopping_rounds = 20, verbose = 0
+    )
+    performances[i] <- min(cv$evaluation_log$test_rmse_mean)
+    cv.nrounds[i] <- which.min(cv$evaluation_log$test_rmse_mean)
+  }
+  
+  best_row <- parameters[which.min(performances), ]
+  
+  to_return <- list(best_nrounds = cv.nrounds[which.min(performances)],
+                    best_params = xgb.params(objective = "reg:squarederror",
+                                             eval_metric = "rmse", max_depth = best_row$max_depth,
+                                             eta = best_row$eta, colsample_bytree = 1,
+                                             min_child_weight = 1, subsample = 1))
+  
+  return(to_return)
+}
+
 xgb_r_learner <- function(data, prop_score){
   x <- as.matrix(data %>% select(starts_with("x")))
   y <- data$y
