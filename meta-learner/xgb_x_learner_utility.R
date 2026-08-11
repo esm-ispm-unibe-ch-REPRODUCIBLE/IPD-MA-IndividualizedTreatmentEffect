@@ -1,4 +1,4 @@
-
+# Basic function
 xgb_cross_validation <- function(xgb.data, parameters){
   performances <- numeric(length = nrow(parameters))
   cv.nrounds <- numeric(length = nrow(parameters))
@@ -32,14 +32,18 @@ xgb_cross_validation <- function(xgb.data, parameters){
   return(to_return)
 }
 
-xgb_x_learner <- function(data){
+xgb_x_learner <- function(data, 
+                          covariate_names, 
+                          outcome, 
+                          treatment, 
+                          parameters_data_frame){
   # treated
-  index.trt <- which(data$treatment == 1)
-  x1 <- as.matrix(data[index.trt, ] %>% select(starts_with("x")))
-  y1 <- data[index.trt, ]$y
+  index.trt <- which(data[[treatment]] == 1)
+  x1 <- as.matrix(data[index.trt, covariate_names])
+  y1 <- data[index.trt, ][[y]]
   d1 <- xgb.DMatrix(data  = x1, label = y1)
   xgb.parameters_1 <- xgb_cross_validation(xgb.data = d1, 
-                                           parameters = params_df_r_learner)
+                                           parameters = parameters_data_frame)
   xgb.1 <- xgb.train(data = d1, 
                      params = xgb.parameters_1$best_params,
                      nrounds = xgb.parameters_1$best_nrounds)
@@ -49,7 +53,7 @@ xgb_x_learner <- function(data){
   y0 <- data[-index.trt, ]$y
   d0 <- xgb.DMatrix(data  = x0, label = y0)
   xgb.parameters_0 <- xgb_cross_validation(xgb.data = d0, 
-                                           parameters = params_df_r_learner)
+                                           parameters = parameters_data_frame)
   xgb.0 <- xgb.train(data = d0, 
                      params = xgb.parameters_0$best_params,
                      nrounds = xgb.parameters_0$best_nrounds)
@@ -68,13 +72,13 @@ xgb_x_learner <- function(data){
   
   
   D1.cv <- xgb_cross_validation(xgb.data = D1.data, 
-                                parameters = params_df_r_learner)
+                                parameters = parameters_data_frame)
   D1 <- xgb.train(data = D1.data, 
                   params = D1.cv$best_params,
                   nrounds = D1.cv$best_nrounds)
   
   D0.cv <- xgb_cross_validation(xgb.data = D0.data, 
-                                parameters = params_df_r_learner)
+                                parameters = parameters_data_frame)
   D0 <- xgb.train(data = D0.data, 
                   params = D0.cv$best_params,
                   nrounds = D0.cv$best_nrounds)
@@ -89,7 +93,11 @@ xgb_x_learner <- function(data){
   return(to_return)		
 }
 
-xgb_x_learner_bootstrap <- function(data, obj){
+xgb_x_learner_bootstrap <- function(data, 
+                                    obj,
+                                    treatment = treatment,
+                                    outcome = outcome,
+                                    covariate_names = covariate_names){
   # treated
   index.trt <- which(data$treatment == 1)
   x1 <- as.matrix(data[index.trt, ] %>% select(starts_with("x")))
@@ -143,3 +151,103 @@ predict_xgb_x_learner <- function(obj, newx, prop_score){
   return(prop_score * tau0 + (1-prop_score) * tau1) 
 }
 
+# Functions for IPD-MA
+
+xgb_x_learner_train <- function(data, 
+                                covariate_names, 
+                                outcome, 
+                                treatment,
+                                params_df){
+  nstudies <- length(data)
+  xgb_x_learner_models <- vector("list", length = nstudies)
+  for(l in 1:nstudies){
+    data_train <- data[[l]]
+    xgb_x_learner_models[[l]] <- xgb_r_learner(data = data_train, 
+                                               covariate_names = covariate_names, 
+                                               outcome = outcome, 
+                                               treatment = treatment,
+                                               parameters_data_frame = params_df)
+  }
+
+  to_return <- list(data = data,
+                    nstudies = nstudies,
+                    models = xgb_r_learner_models,
+                    covariate_names = covariate_names,
+                    outcome = outcome,
+                    treatment = treatment)
+  return(to_return)
+}
+
+xgb_x_learner_bootstrap_variance <- function(data, # Training data
+                                             model,
+                                             treatment,
+                                             outcome,
+                                             covariate_names,
+                                             newX, # New covariates
+                                             prop_score_new,
+                                             N_boot # Numbers of bootstrap iteration){
+      bootstrap_preds <- matrix(nrow = nrow(newX),
+                ncol = N_boot)
+
+      for(m in 1:N_boot){
+        index.bs <- get_bootstrap_sample() sample(1:nrow(data), nrow(data), replace = T) 
+        bs_data <- data[index.bs, ]
+
+        mod.bs <- xgb_x_learner_bootstrap(data = bs_data, 
+                                          obj = model,
+                                          treatment = treatment,
+                                          outcome = outcome,
+                                          covariate_names = covariate_names)
+        
+        bootstrap_preds[, m] <- predict_xgb_x_learner(obj = mod.bs, 
+                                                      newx = newX,
+                                                      prop_score = prop_score_new)
+      }
+
+     return(rowVars(bootstrap_preds))
+}
+
+
+predict.xgb_r_learner <- function(obj.first.stage, 
+                                  newX,
+                                  propensity_score,
+                                  second_stage = "BS",
+                                  N_boot = 100){  
+
+    predictions <- matrix(nrow = nrow(newX), ncol = obj.first.stage$nstudies)
+    variance <- matrix(nrow = nrow(newX), ncol = obj.first.stage$nstudies) 
+  
+  for(l in seq_len(obj.first.stage$nstudies)){
+    predictions[, l] <- predict_xgb_r_learner(model = obj.first.stage$models[[l]], 
+                      newX = newX)
+    model_formula <- paste0(obj.first.stage$outcome, " ~ ", obj.first.stage$treatment, " * (",
+                              paste(obj.first.stage$covariates_names, collapse = "+"), ")")
+
+    if(second_stage == "OLS+IV"){
+      variance[, l] <- get_linear_model_variance(
+            data_train = obj.first.stage$data[[l]],
+            newX = newX,
+            model_formula = model_formula
+          )
+    } else if(second_stage == "BS"){
+        variance[, l] <- xgb_r_learner_bootstrap_variance(
+            data = obj.first.stage$data[[l]],
+            model = obj.first.stage$models[[l]],
+            treatment = obj.first.stage$treatment,
+            outcome = obj.first.stage$outcome,
+            covariate_names = obj.first.stage$covariates_names,
+            newX = newX,
+            prop_score_new = propensity_score, 
+            N_boot = N_boot,
+            
+          )        
+      } else {
+        stop("second_stage must be either 'OLS+IV' or 'BS'")
+      }
+  }
+
+  weights <- 1 / variance
+  pooled_predictions <- rowSums(predictions * weights) / rowSums(weights)
+
+  return(pooled_predictions)
+}
