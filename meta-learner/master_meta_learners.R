@@ -9,6 +9,7 @@ params_meta_learner <- expand.grid(
 # X-learner
 # propensity score in the training set has to be given in a list as input: 
 # for RCTs can be the randomization probability, but for non randomized studies propensity score has to be provided
+library(dplyr)
 library(matrixStats)
 library(xgboost)
 
