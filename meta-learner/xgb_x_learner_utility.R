@@ -105,7 +105,7 @@ xgb_x_learner_bootstrap <- function(data,
                                     outcome,
                                     covariate_names){
   # treated
-  index.trt <- which(data$treatment == 1)
+  index.trt <- which(data[[treatment]] == 1)
   x1 <- as.matrix(data[index.trt, covariate_names])
   y1 <- data[index.trt, ][[outcome]]
   d1 <- xgb.DMatrix(data  = x1, 
