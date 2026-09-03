@@ -84,7 +84,6 @@ xgb_get_variance_wrapper <- function(second_stage,
 xgb_cross_validation <- function(xgb.data, parameters){
 	performances <- numeric(length = nrow(parameters))
 
-	# devo aggiugnere un check sui parametri
 	for(i in 1:nrow(parameters)){
 		params <- xgb.params(objective = "reg:squarederror", 
 				   eval_metric = "rmse",

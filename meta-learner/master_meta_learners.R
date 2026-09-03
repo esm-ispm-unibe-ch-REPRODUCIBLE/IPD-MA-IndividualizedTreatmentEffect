@@ -1,7 +1,7 @@
 covariate_names <- paste0("x_", 1:8)
 
 params_meta_learner <- expand.grid(
-  max_depth = 4:6,
+  max_depth = 2:6,
   eta = c(0.1, 0.01, 0.001),
   nrounds = c(100, 500, 1000)
 )
