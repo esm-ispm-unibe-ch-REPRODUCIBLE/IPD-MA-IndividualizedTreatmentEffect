@@ -11,7 +11,8 @@ cf_bootstrap_variance <- function(data_train, # Original training data
                                   N_boot, # Numbers of bootstrap iteration
                                   outcome_name,
                                   treatment_name,
-                                  covariates_names){
+                                  covariates_names,
+                                  W.hat = 0.5){
 	bootstrap_preds <- matrix(nrow = nrow(newX),
 	 						  ncol = N_boot)
       for(m in 1:N_boot){
@@ -19,7 +20,7 @@ cf_bootstrap_variance <- function(data_train, # Original training data
         X_bs <- bs_data[, covariates_names]
         Y_bs <- bs_data[[outcome_name]]
         W_bs <- bs_data[[treatment_name]]
-        cf_bs <- causal_forest(X_bs, Y_bs, W_bs)
+        cf_bs <- causal_forest(X_bs, Y_bs, W_bs, W.hat = 0.5)
         bootstrap_preds[, m] <- predict(cf_bs, newX)$predictions
       }
 
@@ -66,18 +67,19 @@ cf_get_variance_wrapper <- function(second_stage,
     } 
 
 cf_train_model <- function(data, covariate_names, 
-                     	   outcome, treatment){
+                     	   outcome, treatment, W.hat){
 	X <- data[, covariate_names]
 	y <- data[[outcome]]
 	W <- data[[treatment]]
 
-	return(causal_forest(X, y, W))    
+	return(causal_forest(X, y, W, W.hat = W.hat))    
 }
 
 # Training
 cf_train <- function(data, covariate_names, 
                      outcome = "y",
-                     treatment = "treatment"){
+                     treatment = "treatment",
+                     W.hat = 0.5){
 
 	nstudies <- length(data)
 	cf_models <- vector("list", length = nstudies)
@@ -86,7 +88,8 @@ cf_train <- function(data, covariate_names,
 		cf_models[[l]] <- cf_train_model(data = data[[l]], 
 										 covariate_names = covariate_names, 
                      	   				 outcome = outcome, 
-                     	   				 treatment = treatment)
+                     	   				 treatment = treatment,
+                                 W.hat = W.hat)
 
 
 	}
